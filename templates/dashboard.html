@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Activity Dashboard</title>
+</head>
+
+<body>
+
+    <h1>Login Activity Dashboard</h1>
+
+    <table border="1" cellpadding="10">
+        <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>IP Address</th>
+            <th>Timestamp</th>
+            <th>Status</th>
+        </tr>
+
+        {% for attempt in attempts %}
+        <tr>
+            <td>{{ attempt.id }}</td>
+            <td>{{ attempt.username }}</td>
+            <td>{{ attempt.ip_address }}</td>
+            <td>{{ attempt.timestamp }}</td>
+            <td>
+                {% if attempt.success %}
+                Successful
+                {% else %}
+                Failed
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+
+    </table>
+
+</body>
+
+</html>
