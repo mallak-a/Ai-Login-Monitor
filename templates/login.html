@@ -1,31 +1,181 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Login Monitor</title>
+    <title>Sign In — AI Login Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand-group">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="brand-title">AI Login Monitor</span>
+                <span class="brand-divider"></span>
+                <span class="brand-section">Authentication Gate</span>
+            </div>
 
-    <h1>AI-Powered Login Monitor</h1>
-    <h2>Login</h2>
+            <div class="topbar-actions">
+                <span class="status-pill">
+                    <span class="status-dot"></span>
+                    Telemetry Active
+                </span>
+                <a href="{{ url_for('dashboard') }}" class="btn">
+                    Activity Dashboard
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="m12 5 7 7-7 7"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </header>
 
-    <form method="POST" action="/login">
+    <main class="auth-layout">
+        <section class="auth-brief">
+            <div class="page-eyebrow">Identity &amp; Threat Telemetry</div>
+            <h1 class="auth-brief-title">Controlled access with continuous login auditing.</h1>
+            <p class="auth-brief-copy">
+                Every authentication request through this portal is verified, timestamped in UTC,
+                attributed to its source IP, and recorded for anomaly inspection in the activity console.
+            </p>
 
-        <label for="username">Username:</label>
-        <input type="text" id="username" name="username" required maxlength="50">
+            <div class="spec-list">
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Salted Credential Verification</strong>
+                        <span>Passwords are checked against stored Werkzeug hashes without plaintext exposure.</span>
+                    </div>
+                </div>
 
-        <br><br>
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                            <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Immutable Audit Stream</strong>
+                        <span>Both successful and failed attempts persist to PostgreSQL in real time.</span>
+                    </div>
+                </div>
 
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required>
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Anomaly Scoring Schema</strong>
+                        <span>Captures IP origin and timestamps structured for risk prediction models.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-        <br><br>
+        <section class="auth-card" aria-label="Sign in form">
+            <div class="auth-card-head">
+                <h1>Sign in to continue</h1>
+                <p>Enter your account credentials to authenticate and log a session event.</p>
+            </div>
 
-        <button type="submit">Login</button>
+            {% if auth_status %}
+            <div class="alert-banner {{ 'is-success' if auth_status == 'success' else 'is-error' }}" role="status">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+                    {% if auth_status == 'success' %}
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                    {% else %}
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    {% endif %}
+                </svg>
+                <div>
+                    <div>{{ auth_message }}</div>
+                    <a href="{{ url_for('dashboard') }}" class="alert-link">Inspect in Login Activity &rarr;</a>
+                </div>
+            </div>
+            {% endif %}
 
-    </form>
+            <form method="POST" action="{{ url_for('login') }}" class="form-stack" autocomplete="on">
+                <div class="field-group">
+                    <label for="username" class="field-label">Username</label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        class="text-input"
+                        value="{{ last_username or '' }}"
+                        placeholder="e.g. mallak"
+                        required
+                        maxlength="50"
+                        autocomplete="username"
+                        autofocus
+                    >
+                </div>
 
+                <div class="field-group">
+                    <label for="password" class="field-label">Password</label>
+                    <div class="input-wrap">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="text-input has-toggle"
+                            placeholder="Enter account password"
+                            required
+                            autocomplete="current-password"
+                        >
+                        <button type="button" class="toggle-pw" id="togglePasswordBtn" aria-label="Show password">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-submit">
+                    Authenticate
+                </button>
+            </form>
+
+            <div class="auth-card-foot">
+                <span>Protected endpoint <code class="mono">/login</code></span>
+                <a href="{{ url_for('dashboard') }}">Open Security Dashboard</a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            const pwInput = document.getElementById("password");
+            const toggleBtn = document.getElementById("togglePasswordBtn");
+            if (!pwInput || !toggleBtn) return;
+
+            toggleBtn.addEventListener("click", function () {
+                const isHidden = pwInput.type === "password";
+                pwInput.type = isHidden ? "text" : "password";
+                toggleBtn.textContent = isHidden ? "Hide" : "Show";
+                toggleBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+            });
+        })();
+    </script>
 </body>
 </html>
