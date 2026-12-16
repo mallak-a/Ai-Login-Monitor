@@ -228,7 +228,20 @@ See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the live two-VM verification 
 - `prediction` and `risk_score` are stored but the current `main` code does not yet fill them.
 - Port 5002 is reachable from the network unless bound to `127.0.0.1`.
 - Without ProxyFix, all users behind Nginx appear with the same IP.
-- Container restart policy and a full real-login test through Nginx were not verified on every VM.
+- With `minikube` using the Docker driver, `NodePort` `30080` is bound to `minikube`'s internal IP (`192.168.49.2`) on the host VM unless exposed via `minikube service` or `kubectl port-forward`.
+- Stage 1 native (non-Docker) VM installation steps are not yet added to this README.
+
+## Team roles
+
+| Role | Responsibility | Member |
+|------|---------------|--------|
+| Team lead | Plan, weekly meetings, repository, TA contact | TBD |
+| Application developer | Flask app and PostgreSQL models | TBD |
+| VM engineer | Stage 1 VM and Database VM (`192.168.247.133`) | TBD |
+| Container engineer | Stage 2 `Dockerfile`, image, network, and volume | TBD |
+| Kubernetes engineer | Stage 3 `minikube`, `Deployment`, and `Service` | TBD |
+| Integration & measurement lead | Stage 4 Hybrid and Table 7 measurements | TBD |
+| Documentation & demonstration lead | Technical report, `README.md`, diagrams, backup video | TBD |
 
 ## Repository
 
