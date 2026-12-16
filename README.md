@@ -6,6 +6,8 @@ The project is deployed in stages:
 
 - **Stage 1** – Flask app running directly on an Ubuntu VM behind Nginx.
 - **Stage 2** – Flask (Gunicorn) and PostgreSQL in separate Docker containers on a custom network, with the database in a named volume. Nginx can optionally sit in front as a reverse proxy.
+- **Stage 3** – Flask app (2 replicas) and PostgreSQL deployed to `minikube` using Kubernetes `Deployment` and `Service` manifests (`k8s/`).
+- **Stage 4 (Hybrid)** – Flask app running as Kubernetes Pods on `minikube` connected to PostgreSQL running on a dedicated Database VM.
 
 ## Features
 
@@ -26,6 +28,8 @@ The project is deployed in stages:
 | `static/` | CSS (`app.css`) and JS (`dashboard.js`) |
 | `requirements.txt` | Pinned Python dependencies |
 | `Dockerfile`, `.dockerignore` | Container image definition (Stage 2) |
+| `k8s/` | Kubernetes manifests for Stages 3 and 4 (`app-deployment.yaml`, `app-service.yaml`, `postgres-deployment.yaml`, `secret.example.yaml`) |
+| `PROJECT_OVERVIEW.md` | Two-VM setup notes, live Stage 3/4 verification, and Table 7 measurements |
 
 ## Tech stack
 
@@ -154,6 +158,63 @@ server {
 Save it as `/etc/nginx/sites-available/cet322-docker-login-monitor`, symlink it into `sites-enabled/`, then run `sudo nginx -t && sudo systemctl reload nginx`. Never edit an existing Stage 1 site file.
 
 **Real client IP:** behind Nginx the app sees the Docker gateway address. The `feature/proxyfix-trusted-proxy` branch (not yet in `main`) adds ProxyFix, enabled with `TRUSTED_PROXY_COUNT=1`. Only trust the header when nobody but Nginx can reach the app port (publish it as `127.0.0.1:PORT:5000`).
+
+## Kubernetes deployment (Stage 3)
+
+Manifests are in `k8s/`. Start `minikube`, load the Stage 2 image, create Secrets (never commit real passwords), and apply the manifests:
+
+```bash
+minikube start --driver=docker
+minikube image load cet322-login-monitor:v1
+
+DB_PASS="$(openssl rand -hex 16)"
+SECRET="$(openssl rand -hex 32)"
+kubectl create secret generic login-monitor-db-secrets \
+  --from-literal=POSTGRES_DB=ai_login_monitor \
+  --from-literal=POSTGRES_USER=ai_login_user \
+  --from-literal=POSTGRES_PASSWORD="$DB_PASS"
+kubectl create secret generic login-monitor-secrets \
+  --from-literal=DATABASE_URL="postgresql+psycopg2://ai_login_user:${DB_PASS}@cet322-postgres:5432/ai_login_monitor" \
+  --from-literal=SECRET_KEY="$SECRET"
+unset DB_PASS SECRET
+
+kubectl apply -f k8s/postgres-deployment.yaml
+kubectl apply -f k8s/app-deployment.yaml
+kubectl apply -f k8s/app-service.yaml
+
+kubectl exec deploy/login-monitor-app -- python init_db.py
+kubectl exec -it deploy/login-monitor-app -- python seed_user.py
+minikube service login-monitor-service --url
+```
+
+Self-healing and scaling checks:
+
+```bash
+kubectl delete pod <POD_NAME>                              # ReplicaSet replaces the deleted Pod
+kubectl scale deployment/login-monitor-app --replicas=4    # Scale 2 -> 4 replicas
+```
+
+## Hybrid deployment (Stage 4)
+
+The Flask app runs as Kubernetes Pods on `minikube` while PostgreSQL runs on a dedicated Database VM (with port `5432` published):
+
+```
+Browser -> minikube NodePort (:30080) -> [login-monitor-app Pods (2..4 replicas)] -> [DB VM:5432 (cet322-postgres)]
+```
+
+Remove the in-cluster database (`kubectl delete -f k8s/postgres-deployment.yaml`) and point `login-monitor-secrets` to the Database VM IP:
+
+```bash
+kubectl delete secret login-monitor-secrets --ignore-not-found
+kubectl create secret generic login-monitor-secrets \
+  --from-literal=DATABASE_URL="postgresql+psycopg2://ai_login_user:<DB_VM_PASS>@<DB_VM_IP>:5432/ai_login_monitor" \
+  --from-literal=SECRET_KEY="<SECRET_KEY>"
+kubectl apply -f k8s/app-deployment.yaml
+kubectl apply -f k8s/app-service.yaml
+kubectl rollout restart deployment/login-monitor-app
+```
+
+See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the live two-VM verification details and Table 7 measurements.
 
 ## Rules for the team
 
