@@ -233,15 +233,15 @@ See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the live two-VM verification 
 
 ## Team roles
 
-| Role | Responsibility | Member |
-|------|---------------|--------|
-| Team lead | Plan, weekly meetings, repository, TA contact | TBD |
-| Application developer | Flask app and PostgreSQL models | TBD |
-| VM engineer | Stage 1 VM and Database VM (`192.168.247.133`) | TBD |
-| Container engineer | Stage 2 `Dockerfile`, image, network, and volume | TBD |
-| Kubernetes engineer | Stage 3 `minikube`, `Deployment`, and `Service` | TBD |
-| Integration & measurement lead | Stage 4 Hybrid and Table 7 measurements | TBD |
-| Documentation & demonstration lead | Technical report, `README.md`, diagrams, backup video | TBD |
+Team of 5 (integration, measurement, and documentation duties are shared, with the team lead coordinating Stage 4):
+
+| Member | Role & Responsibilities |
+|--------|------------------------|
+| **Malak Ahmed** | **Team lead** — Full project setup, core Flask application, database integration, and Stage 4 coordination |
+| **Malak Moawad** | **Application developer** — Risk scoring feature (`risk_score` / `prediction`) in the application |
+| **Zeyad Mahmoud** | **Container & Kubernetes engineer** — Docker setup (Stage 2), Kubernetes on `minikube` (Stage 3), and Hybrid deployment (Stage 4) |
+| **Abram Mina** | **Container & Kubernetes engineer** — Docker setup (Stage 2), Kubernetes on `minikube` (Stage 3), and Hybrid deployment (Stage 4) |
+| **Abdelrahman Mostafa** | **VM & Nginx engineer** — Nginx reverse proxy configuration and setup |
 
 ## Repository
 
