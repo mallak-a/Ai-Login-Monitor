@@ -25,9 +25,9 @@
             </div>
 
             <div class="topbar-actions">
-                <span class="status-pill">
+                <span class="status-pill mono" title="Serving container or VM hostname ({{ runtime_mode }})">
                     <span class="status-dot"></span>
-                    Telemetry Active
+                    Node: {{ instance_id }}
                 </span>
                 <a href="{{ url_for('dashboard') }}" class="btn">
                     Activity Dashboard
@@ -36,6 +36,14 @@
                         <path d="m12 5 7 7-7 7"/>
                     </svg>
                 </a>
+                {% if is_authenticated %}
+                <a href="{{ url_for('system_console') }}" class="btn">
+                    System &amp; Threats
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">
+                    Sign Out
+                </a>
+                {% endif %}
             </div>
         </div>
     </header>

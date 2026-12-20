@@ -12,19 +12,21 @@ The project is deployed in stages:
 ## Features
 
 - Login form that checks passwords against hashed values (Werkzeug).
-- Every attempt is stored: username, client IP, timestamp, success flag, plus `prediction` and `risk_score` columns reserved for AI risk scoring.
-- Dashboard (login required) with totals, success/failure rates, unique IPs/users, top IPs, top users, average risk score, a timeline chart and a table of the latest 100 attempts.
+- Every attempt is stored: username, client IP, timestamp, success flag, plus real-time behavioral `prediction` (`Normal`, `Suspicious`, `High Risk`) and `risk_score` (`0.04`–`0.99`).
+- Dashboard (`/dashboard`, login required) with totals, success/failure rates, unique IPs/users, top IPs, top users, average risk score, a timeline chart, CSV export, and a table of the latest 100 attempts.
+- Cloud Runtime & Threat Console (`/system`, login required) displaying the active serving VM/Container/Kubernetes Pod hostname (`Node: <hostname>`), live PostgreSQL latency, and automated Brute-Force source flagging (≥ 3 failures).
+- `/health` JSON readiness/liveness endpoint verifying live PostgreSQL connectivity, plus `/logout` session sign-out and optional `TRUSTED_PROXY_COUNT` (`ProxyFix`) header support.
 - Configuration through environment variables (no secrets in the repo).
 
 ## Project structure
 
 | Path | Purpose |
 |------|---------|
-| `app.py` | Flask app: routes `/`, `/login` (POST), `/dashboard`, plus dashboard statistics helpers |
+| `app.py` | Flask app: routes `/`, `/login` (POST), `/logout`, `/dashboard`, `/system`, `/health`, plus behavioral risk scoring |
 | `models.py` | SQLAlchemy models `User` and `LoginAttempt` |
 | `init_db.py` | Creates the database tables |
 | `seed_user.py` | Creates (or updates the password of) the test user `mallak` |
-| `templates/` | `login.html`, `dashboard.html` |
+| `templates/` | `login.html`, `dashboard.html`, `system.html` |
 | `static/` | CSS (`app.css`) and JS (`dashboard.js`) |
 | `requirements.txt` | Pinned Python dependencies |
 | `Dockerfile`, `.dockerignore` | Container image definition (Stage 2) |
@@ -56,6 +58,27 @@ python init_db.py                # create tables
 python seed_user.py              # create the test user (asks for a password)
 python app.py                    # http://localhost:5000
 ```
+
+## Native VM deployment (Stage 1)
+
+On a fresh Ubuntu 24.04 VM:
+
+```bash
+sudo apt update && sudo apt install -y python3-venv python3-pip nginx postgresql postgresql-contrib
+git clone https://github.com/mallak-a/Ai-Login-Monitor.git && cd Ai-Login-Monitor
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# Configure PostgreSQL database & user, then write .env (never commit secrets)
+printf 'DATABASE_URL=postgresql+psycopg2://ai_login_user:<DB_PASS>@127.0.0.1:5432/ai_login_monitor\nSECRET_KEY=%s\nTRUSTED_PROXY_COUNT=1\n' "$(openssl rand -hex 32)" > .env
+chmod 600 .env
+
+python init_db.py
+python seed_user.py
+gunicorn --bind 127.0.0.1:5000 app:app --daemon
+```
+
+Point Nginx (`listen 80;`) to `proxy_pass http://127.0.0.1:5000;`, run `sudo nginx -t && sudo systemctl reload nginx`, and open `http://VM_IP/` from the host browser.
 
 ## Docker deployment (Stage 2)
 
@@ -225,11 +248,10 @@ See [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) for the live two-VM verification 
 
 ## Known limitations
 
-- `prediction` and `risk_score` are stored but the current `main` code does not yet fill them.
+- Behavioral risk scoring (`risk_score` / `prediction`) uses deterministic velocity heuristics (failed-attempt burst rate per IP and username, unknown-account probing, and off-hours attempts); offline ML retraining can be plugged into the same schema.
 - Port 5002 is reachable from the network unless bound to `127.0.0.1`.
-- Without ProxyFix, all users behind Nginx appear with the same IP.
-- With `minikube` using the Docker driver, `NodePort` `30080` is bound to `minikube`'s internal IP (`192.168.49.2`) on the host VM unless exposed via `minikube service` or `kubectl port-forward`.
-- Stage 1 native (non-Docker) VM installation steps are not yet added to this README.
+- Behind Nginx, set `TRUSTED_PROXY_COUNT=1` only when direct external access to the Gunicorn port is restricted so `X-Forwarded-For` cannot be spoofed.
+- With `minikube` using the Docker driver, `NodePort` `30080` is bound to `minikube`'s internal IP (`192.168.49.2`) on the host VM unless exposed via `minikube service`, `kubectl port-forward --address 0.0.0.0`, or Nginx.
 
 ## Team roles
 

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System &amp; Threat Console — AI Login Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand-group">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="brand-title">AI Login Monitor</span>
+                <span class="brand-divider"></span>
+                <span class="brand-section">Cloud Runtime &amp; Threat Console</span>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="status-pill mono" title="Serving container or VM hostname ({{ runtime.deployment_mode }})">
+                    <span class="status-dot"></span>
+                    Node: {{ runtime.instance_id }}
+                </span>
+                <a href="{{ url_for('dashboard') }}" class="btn">
+                    Activity Dashboard
+                </a>
+                <a href="{{ url_for('system_console') }}" class="btn">
+                    Refresh
+                </a>
+                <a href="{{ url_for('home') }}" class="btn btn-primary">
+                    Login Portal
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">
+                    Sign Out
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        <div class="page-header">
+            <div>
+                <div class="page-eyebrow">Cloud Infrastructure &amp; Threat Detection</div>
+                <h1 class="page-title">System &amp; Threat Console</h1>
+                <p class="page-subtitle">Live container/Pod identity, PostgreSQL persistence telemetry, and automated brute-force source flagging.</p>
+            </div>
+
+            <div class="header-meta">
+                <a href="{{ url_for('health') }}" target="_blank" rel="noopener" class="btn mono">
+                    GET /health JSON
+                </a>
+            </div>
+        </div>
+
+        <!-- Runtime KPI Strip -->
+        <section class="kpi-grid" aria-label="Cloud runtime metrics">
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Serving Instance (Hostname / Pod)</span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value mono" style="font-size: 16px; word-break: break-all;">{{ runtime.instance_id }}</span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Mode: <strong>{{ runtime.deployment_mode }}</strong></span>
+                    <span>Python {{ runtime.python_version }}</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">PostgreSQL Data Store</span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ runtime.db_latency_ms }} ms</span>
+                    <span class="kpi-delta {{ 'is-success' if runtime.db_ok else 'is-danger' }}">{{ runtime.db_status }}</span>
+                </div>
+                <div class="kpi-foot">
+                    <span class="mono">{{ runtime.db_endpoint }}</span>
+                    <span>{{ runtime.db_version }}</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Persisted Audit Records</span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ runtime.total_attempts }}</span>
+                    <span class="kpi-delta">{{ runtime.total_users }} registered {{ 'user' if runtime.total_users == 1 else 'users' }}</span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Failed events: {{ runtime.failed_attempts }}</span>
+                    <span>Survives Pod restarts</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Brute-Force Alerts (&ge; 3 Fails)</span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ runtime.flagged_ip_count }}</span>
+                    <span class="kpi-delta {{ 'is-danger' if runtime.flagged_ip_count > 0 else 'is-success' }}">
+                        {{ 'Action advised' if runtime.flagged_ip_count > 0 else 'No active spikes' }}
+                    </span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Your IP: <code class="mono">{{ runtime.client_ip }}</code></span>
+                    <span>Track D monitoring</span>
+                </div>
+            </article>
+        </section>
+
+        <!-- Flagged Brute-Force & Watchlist Sources -->
+        <section class="panel" aria-label="Flagged threat sources">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">Flagged Sources &amp; Repeated Login Failures</h2>
+                    <p class="panel-subtitle">Origins with 3 or more failed login attempts are automatically escalated as Brute-Force alerts.</p>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                {% if flagged_sources %}
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Source IP</th>
+                            <th>Alert Status</th>
+                            <th>Failed / Total</th>
+                            <th>Peak Risk Score</th>
+                            <th>Targeted Accounts</th>
+                            <th>Last Activity (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for src in flagged_sources %}
+                        <tr>
+                            <td><span class="ip-pill mono">{{ src.ip }}</span></td>
+                            <td>
+                                {% if src.is_critical %}
+                                <span class="badge badge-danger">
+                                    <span class="badge-dot"></span>
+                                    {{ src.severity }}
+                                </span>
+                                {% else %}
+                                <span class="badge badge-warning">
+                                    <span class="badge-dot"></span>
+                                    {{ src.severity }}
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="mono"><strong>{{ src.failed }}</strong> / {{ src.total }}</td>
+                            <td>
+                                <div class="risk-meter">
+                                    <span class="risk-track">
+                                        <span class="risk-fill {{ 'is-high' if src.max_risk >= 0.70 else ('is-medium' if src.max_risk >= 0.35 else '') }}" style="width: {{ [(src.max_risk * 100), 100]|min }}%;"></span>
+                                    </span>
+                                    <span>{{ '%.2f'|format(src.max_risk) }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                {% for uname in src.targets[:4] %}
+                                <span class="badge badge-neutral mono">{{ uname }}</span>
+                                {% endfor %}
+                            </td>
+                            <td class="mono">{{ src.last_seen.strftime('%Y-%m-%d %H:%M:%S UTC') if src.last_seen else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state">
+                    <h4>No failed login origins detected yet</h4>
+                    <p>Submit an invalid password on the Login Portal to observe real-time risk scoring and brute-force flagging.</p>
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>

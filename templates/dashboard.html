@@ -25,10 +25,13 @@
             </div>
 
             <div class="topbar-actions">
-                <span class="status-pill">
+                <span class="status-pill mono" title="Serving container or VM hostname ({{ runtime_mode }})">
                     <span class="status-dot"></span>
-                    PostgreSQL Connected
+                    Node: {{ instance_id }}
                 </span>
+                <a href="{{ url_for('system_console') }}" class="btn" title="Inspect cloud runtime health and brute-force alerts">
+                    System &amp; Threats
+                </a>
                 <a href="{{ url_for('dashboard') }}" class="btn" title="Reload latest database events">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="23 4 23 10 17 10"/>
@@ -38,6 +41,9 @@
                 </a>
                 <a href="{{ url_for('home') }}" class="btn btn-primary">
                     Login Portal
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">
+                    Sign Out
                 </a>
             </div>
         </div>
@@ -368,10 +374,12 @@
                             <td>
                                 {% if attempt.prediction or attempt.risk_score is not none %}
                                 <div class="risk-meter">
-                                    <span>{{ attempt.prediction or 'Scored' }}</span>
+                                    <span class="badge {{ 'badge-danger' if (attempt.risk_score is not none and attempt.risk_score >= 0.70) else ('badge-warning' if (attempt.risk_score is not none and attempt.risk_score >= 0.35) else 'badge-success') }}">
+                                        {{ attempt.prediction or 'Scored' }}
+                                    </span>
                                     {% if attempt.risk_score is not none %}
                                     <span class="risk-track">
-                                        <span class="risk-fill" style="width: {{ [((attempt.risk_score * 100) if attempt.risk_score <= 1 else attempt.risk_score), 100]|min }}%;"></span>
+                                        <span class="risk-fill {{ 'is-high' if attempt.risk_score >= 0.70 else ('is-medium' if attempt.risk_score >= 0.35 else '') }}" style="width: {{ [((attempt.risk_score * 100) if attempt.risk_score <= 1 else attempt.risk_score), 100]|min }}%;"></span>
                                     </span>
                                     <span>{{ '%.2f'|format(attempt.risk_score) }}</span>
                                     {% endif %}
