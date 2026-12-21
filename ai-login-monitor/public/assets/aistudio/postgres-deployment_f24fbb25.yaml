@@ -1,0 +1,63 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  labels:
+    app: cet322-postgres
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cet322-postgres
+  labels:
+    app: cet322-postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cet322-postgres
+  template:
+    metadata:
+      labels:
+        app: cet322-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: login-monitor-db-secrets
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "ai_login_user", "-d", "ai_login_monitor"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cet322-postgres
+  labels:
+    app: cet322-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app: cet322-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

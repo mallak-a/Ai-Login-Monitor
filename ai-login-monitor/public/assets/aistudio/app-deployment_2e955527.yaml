@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: login-monitor-app
+  labels:
+    app: login-monitor-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: login-monitor-app
+  template:
+    metadata:
+      labels:
+        app: login-monitor-app
+    spec:
+      containers:
+        - name: login-monitor-app
+          image: cet322-login-monitor:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - secretRef:
+                name: login-monitor-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

@@ -1,0 +1,6 @@
+{
+  "name": "AI Login Monitor",
+  "description": "AI-Powered Login Monitor & Security Telemetry Dashboard (CET 322 Track D)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

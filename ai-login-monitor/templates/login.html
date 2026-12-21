@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — AI Login Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand-group">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="brand-title">AI Login Monitor</span>
+                <span class="brand-divider"></span>
+                <span class="brand-section">Authentication Gate</span>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="status-pill mono" title="Serving container or VM hostname ({{ runtime_mode }})">
+                    <span class="status-dot"></span>
+                    Node: {{ instance_id }}
+                </span>
+                <a href="{{ url_for('dashboard') }}" class="btn">
+                    Activity Dashboard
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14"/>
+                        <path d="m12 5 7 7-7 7"/>
+                    </svg>
+                </a>
+                {% if is_authenticated %}
+                <a href="{{ url_for('system_console') }}" class="btn">
+                    System &amp; Threats
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">
+                    Sign Out
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="auth-layout">
+        <section class="auth-brief">
+            <div class="page-eyebrow">Identity &amp; Adaptive Auto-Response</div>
+            <h1 class="auth-brief-title">Controlled access with continuous AI protection.</h1>
+            <p class="auth-brief-copy">
+                Every authentication request is scored in real time by an Isolation Forest model
+                and routed to the right adaptive response: <strong>Allowed (0–40%)</strong>,
+                <strong>Challenge Required / OTP (41–75%)</strong>, or
+                <strong>Temp Blocked (76–100%, 5-minute cooldown)</strong>.
+            </p>
+
+            <div class="spec-list">
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Salted Credential Verification</strong>
+                        <span>Passwords are verified against stored Werkzeug hashes without plaintext exposure.</span>
+                    </div>
+                </div>
+
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Explainable Isolation Forest Scoring</strong>
+                        <span>Scores 0–100% risk using login hour, velocity, IP novelty, and failure rate.</span>
+                    </div>
+                </div>
+
+                <div class="spec-item">
+                    <span class="spec-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        </svg>
+                    </span>
+                    <div>
+                        <strong>Adaptive Auto-Response</strong>
+                        <span>Triggers step-up OTP verification or automatic 5-minute cooldown blocks.</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="auth-card" aria-label="Sign in form">
+            <div class="auth-card-head">
+                <h1>
+                    {% if otp_pending %}
+                    Gmail OTP verification required
+                    {% else %}
+                    Sign in to continue
+                    {% endif %}
+                </h1>
+                <p>
+                    {% if otp_pending and otp_sent %}
+                    Enter the 6-digit code sent via Gmail to <strong class="mono">{{ otp_masked_email }}</strong>.
+                    {% elif otp_pending %}
+                    Enter your Gmail address to receive a 6-digit verification code.
+                    {% else %}
+                    Enter your account credentials to authenticate and log a session event.
+                    {% endif %}
+                </p>
+            </div>
+
+            {% if auth_status %}
+            <div
+                class="alert-banner {{ 'is-success' if auth_status == 'success' else ('is-warning' if auth_status == 'challenge' else 'is-error') }}"
+                role="status"
+            >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+                    {% if auth_status == 'success' %}
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                    {% elif auth_status == 'challenge' %}
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    {% else %}
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    {% endif %}
+                </svg>
+                <div class="alert-body">
+                    <div>{{ auth_message }}</div>
+                    {% if auth_status == 'blocked' and remaining_seconds %}
+                    <div class="countdown-pill mono" id="blockCountdown" data-seconds="{{ remaining_seconds }}" aria-live="polite">
+                        Time remaining: <span id="blockCountdownText">--:--</span>
+                    </div>
+                    {% endif %}
+                    {% if otp_pending and otp_sent and challenge_expires_seconds %}
+                    <div class="countdown-pill is-warning mono" id="otpCountdown" data-seconds="{{ challenge_expires_seconds }}" aria-live="polite">
+                        OTP expires in: <span id="otpCountdownText">--:--</span>
+                    </div>
+                    {% endif %}
+                    {% if ai_explanation %}
+                    <div class="alert-explanation">{{ ai_explanation }}</div>
+                    {% endif %}
+                    <a href="{{ url_for('dashboard') }}" class="alert-link">Inspect in Login Activity &rarr;</a>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if otp_pending %}
+            {% if not otp_sent %}
+            <form method="POST" action="{{ url_for('send_otp') }}" class="form-stack">
+                <div class="field-group">
+                    <label for="email" class="field-label">Gmail Address</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        class="text-input mono"
+                        value="{{ otp_email_value or '' }}"
+                        placeholder="you@gmail.com"
+                        maxlength="120"
+                        required
+                        autofocus
+                    >
+                    <span class="challenge-hint">
+                        We will send a 6-digit verification code to this email address.
+                        {% if otp_status and not otp_status.configured %}
+                        Running in simulated demo mode until <code class="mono">SMTP_USER</code> and <code class="mono">SMTP_PASSWORD</code> are set in <code class="mono">.env</code>.
+                        {% endif %}
+                    </span>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-submit">
+                    Send OTP via Gmail
+                </button>
+                <a href="{{ url_for('home') }}" class="btn btn-submit">
+                    Cancel &amp; Start Over
+                </a>
+            </form>
+            {% else %}
+            <form method="POST" action="{{ url_for('login') }}" class="form-stack">
+                <div class="field-group">
+                    <label for="verification_code" class="field-label">6-Digit Gmail Verification Code</label>
+                    <input
+                        type="text"
+                        id="verification_code"
+                        name="verification_code"
+                        class="text-input mono"
+                        placeholder="Enter 6-digit code"
+                        inputmode="numeric"
+                        maxlength="6"
+                        required
+                        autofocus
+                    >
+                    <span class="challenge-hint">
+                        {% if otp_mode == 'live' %}
+                        Code sent to <strong class="mono">{{ otp_masked_email }}</strong> via Gmail.
+                        {% elif challenge_code_hint %}
+                        Simulated Gmail OTP to <strong class="mono">{{ otp_masked_email }}</strong> &mdash; demo code: <strong class="mono">{{ challenge_code_hint }}</strong>
+                        {% endif %}
+                    </span>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-submit">
+                    Verify Gmail OTP &amp; Continue
+                </button>
+            </form>
+
+            <form method="POST" action="{{ url_for('send_otp') }}" class="otp-resend-row">
+                <input
+                    type="email"
+                    name="email"
+                    class="text-input mono otp-phone-inline"
+                    value="{{ otp_email_value or '' }}"
+                    placeholder="you@gmail.com"
+                    aria-label="Email address for resending OTP"
+                    maxlength="120"
+                    required
+                >
+                <button
+                    type="submit"
+                    class="btn"
+                    id="resendOtpBtn"
+                    data-seconds="{{ otp_resend_seconds or 0 }}"
+                    data-label="Gmail"
+                    {% if otp_resend_seconds and otp_resend_seconds > 0 %}disabled{% endif %}
+                >
+                    {% if otp_resend_seconds and otp_resend_seconds > 0 %}
+                    Resend ({{ otp_resend_seconds }}s)
+                    {% else %}
+                    Resend Gmail
+                    {% endif %}
+                </button>
+            </form>
+
+            <a href="{{ url_for('home') }}" class="btn btn-submit otp-cancel-btn">
+                Cancel &amp; Start Over
+            </a>
+            {% endif %}
+            {% else %}
+            <form method="POST" action="{{ url_for('login') }}" class="form-stack" autocomplete="on">
+                <div class="field-group">
+                    <label for="username" class="field-label">Username</label>
+                    <input
+                        type="text"
+                        id="username"
+                        name="username"
+                        class="text-input"
+                        value="{{ last_username or '' }}"
+                        placeholder="e.g. mallak"
+                        required
+                        maxlength="50"
+                        autocomplete="username"
+                        autofocus
+                        {% if auth_status == 'blocked' and remaining_seconds %}disabled{% endif %}
+                    >
+                </div>
+
+                <div class="field-group">
+                    <label for="password" class="field-label">Password</label>
+                    <div class="input-wrap">
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="text-input has-toggle"
+                            placeholder="Enter account password"
+                            required
+                            autocomplete="current-password"
+                            {% if auth_status == 'blocked' and remaining_seconds %}disabled{% endif %}
+                        >
+                        <button type="button" class="toggle-pw" id="togglePasswordBtn" aria-label="Show password">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    class="btn btn-primary btn-submit"
+                    id="loginSubmitBtn"
+                    {% if auth_status == 'blocked' and remaining_seconds %}disabled{% endif %}
+                >
+                    {% if auth_status == 'blocked' and remaining_seconds %}
+                    Blocked
+                    {% else %}
+                    Authenticate
+                    {% endif %}
+                </button>
+            </form>
+            {% endif %}
+
+            <div class="auth-card-foot">
+                <span>Protected endpoint <code class="mono">/login</code></span>
+                <a href="{{ url_for('dashboard') }}">Open Security Dashboard</a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function () {
+            function formatMMSS(sec) {
+                var s = Math.max(0, sec);
+                var m = Math.floor(s / 60);
+                var r = s % 60;
+                return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+            }
+
+            var pwInput = document.getElementById("password");
+            var toggleBtn = document.getElementById("togglePasswordBtn");
+            if (pwInput && toggleBtn) {
+                toggleBtn.addEventListener("click", function () {
+                    var isHidden = pwInput.type === "password";
+                    pwInput.type = isHidden ? "text" : "password";
+                    toggleBtn.textContent = isHidden ? "Hide" : "Show";
+                    toggleBtn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
+                });
+            }
+
+            var blockEl = document.getElementById("blockCountdown");
+            var blockText = document.getElementById("blockCountdownText");
+            var submitBtn = document.getElementById("loginSubmitBtn");
+            var userInput = document.getElementById("username");
+            if (blockEl && blockText) {
+                var secs = Number(blockEl.getAttribute("data-seconds") || 0);
+                function tickBlock() {
+                    blockText.textContent = formatMMSS(secs);
+                    if (submitBtn) {
+                        submitBtn.textContent = secs > 0 ? "Blocked (" + formatMMSS(secs) + ")" : "Authenticate";
+                    }
+                    if (secs <= 0) {
+                        clearInterval(blockTimer);
+                        if (submitBtn) submitBtn.disabled = false;
+                        if (userInput) userInput.disabled = false;
+                        if (pwInput) pwInput.disabled = false;
+                        blockEl.textContent = "Cooldown ended — you can sign in again.";
+                        return;
+                    }
+                    secs -= 1;
+                }
+                tickBlock();
+                var blockTimer = setInterval(tickBlock, 1000);
+            }
+
+            var otpEl = document.getElementById("otpCountdown");
+            var otpText = document.getElementById("otpCountdownText");
+            if (otpEl && otpText) {
+                var otpSecs = Number(otpEl.getAttribute("data-seconds") || 0);
+                function tickOtp() {
+                    otpText.textContent = formatMMSS(otpSecs);
+                    if (otpSecs <= 0) {
+                        clearInterval(otpTimer);
+                        otpEl.textContent = "OTP expired — please sign in again.";
+                        return;
+                    }
+                    otpSecs -= 1;
+                }
+                tickOtp();
+                var otpTimer = setInterval(tickOtp, 1000);
+            }
+
+            var channelBtns = document.querySelectorAll(".otp-channel-btn");
+            var channelInput = document.getElementById("otpChannelInput");
+            var sendOtpBtn = document.getElementById("sendOtpBtn");
+            if (channelBtns.length && channelInput) {
+                channelBtns.forEach(function (btn) {
+                    btn.addEventListener("click", function () {
+                        var ch = btn.getAttribute("data-channel") || "whatsapp";
+                        channelInput.value = ch;
+                        channelBtns.forEach(function (b) {
+                            b.classList.toggle("is-active", b === btn);
+                        });
+                        if (sendOtpBtn) {
+                            sendOtpBtn.textContent = "Send OTP via " + (ch === "whatsapp" ? "WhatsApp" : "SMS");
+                        }
+                    });
+                });
+            }
+
+            var resendBtn = document.getElementById("resendOtpBtn");
+            if (resendBtn) {
+                var resendSecs = Number(resendBtn.getAttribute("data-seconds") || 0);
+                var resendLabel = resendBtn.getAttribute("data-label") || "OTP";
+                if (resendSecs > 0) {
+                    var resendTimer = setInterval(function () {
+                        resendSecs -= 1;
+                        if (resendSecs <= 0) {
+                            clearInterval(resendTimer);
+                            resendBtn.disabled = false;
+                            resendBtn.textContent = "Resend " + resendLabel;
+                            return;
+                        }
+                        resendBtn.textContent = "Resend (" + resendSecs + "s)";
+                    }, 1000);
+                }
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Activity Dashboard — AI Login Monitor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand-group">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9 12l2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="brand-title">AI Login Monitor</span>
+                <span class="brand-divider"></span>
+                <span class="brand-section">Security Telemetry &amp; Login Activity</span>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="status-pill mono" title="Serving container or VM hostname ({{ runtime_mode }})">
+                    <span class="status-dot"></span>
+                    Node: {{ instance_id }}
+                </span>
+                <a href="{{ url_for('system_console') }}" class="btn" title="Inspect cloud runtime health and brute-force alerts">
+                    System &amp; Threats
+                </a>
+                <a href="{{ url_for('dashboard') }}" class="btn" title="Reload latest database events">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                    </svg>
+                    Refresh
+                </a>
+                <a href="{{ url_for('home') }}" class="btn btn-primary">
+                    Login Portal
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-ghost">
+                    Sign Out
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        <div class="page-header">
+            <div>
+                <div class="page-eyebrow">Authentication Telemetry</div>
+                <h1 class="page-title">Login Activity Dashboard</h1>
+                <p class="page-subtitle">Real-time audit trail of authentication requests, origin IPs, and model assessments.</p>
+            </div>
+
+            <div class="header-meta">
+                <span class="meta-chip">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                    {% if stats.latest_timestamp %}
+                    Last event <span class="mono" data-relative-ts="{{ stats.latest_timestamp.isoformat() }}">{{ stats.latest_timestamp.strftime('%Y-%m-%d %H:%M UTC') }}</span>
+                    {% else %}
+                    No events recorded yet
+                    {% endif %}
+                </span>
+                <button type="button" class="btn" id="exportCsvBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    Export CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- KPI Summary Strip -->
+        <section class="kpi-grid" aria-label="Authentication metrics">
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Total Login Attempts</span>
+                    <span class="kpi-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ stats.total }}</span>
+                    <span class="kpi-delta">{{ stats.unique_users }} {{ 'account' if stats.unique_users == 1 else 'accounts' }}</span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Audit table <code class="mono">login_attempts</code></span>
+                    <span>Recent 100 loaded</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Authenticated Sessions</span>
+                    <span class="kpi-icon is-success" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ stats.success }}</span>
+                    <span class="kpi-delta is-success">{{ stats.success_rate }}% pass rate</span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Verified credentials</span>
+                    <span>Success ratio</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Failed Attempts</span>
+                    <span class="kpi-icon is-danger" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                            <line x1="12" y1="9" x2="12" y2="13"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ stats.failed }}</span>
+                    <span class="kpi-delta {{ 'is-danger' if stats.failed > 0 else '' }}">{{ stats.failure_rate }}% rejected</span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Invalid user or password</span>
+                    <span>{{ 'Monitor spikes' if stats.failed > 0 else 'Nominal' }}</span>
+                </div>
+            </article>
+
+            <article class="kpi-card">
+                <div class="kpi-top">
+                    <span class="kpi-label">Unique Source IPs</span>
+                    <span class="kpi-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"/>
+                            <line x1="2" y1="12" x2="22" y2="12"/>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="kpi-value-row">
+                    <span class="kpi-value">{{ stats.unique_ips }}</span>
+                    <span class="kpi-delta">
+                        {% if stats.avg_risk_score is not none %}
+                        Avg risk {{ stats.avg_risk_score }}
+                        {% else %}
+                        ML Pending
+                        {% endif %}
+                    </span>
+                </div>
+                <div class="kpi-foot">
+                    <span>Distinct client origins</span>
+                    <span>IPv4 / IPv6</span>
+                </div>
+            </article>
+        </section>
+
+        <!-- Telemetry Visualization Row -->
+        <section class="telemetry-grid" aria-label="Traffic and source breakdown">
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">Authentication Volume Timeline</h2>
+                        <p class="panel-subtitle">Chronological distribution across recent UTC intervals</p>
+                    </div>
+                    <div class="chart-legend">
+                        <span class="legend-item">
+                            <span class="legend-swatch success"></span>
+                            Authenticated
+                        </span>
+                        <span class="legend-item">
+                            <span class="legend-swatch failed"></span>
+                            Failed
+                        </span>
+                    </div>
+                </div>
+                <div class="chart-body">
+                    {% if timeline_buckets %}
+                    <div class="timeline-bars" role="img" aria-label="Authentication attempts over time">
+                        {% for bucket in timeline_buckets %}
+                        <div class="timeline-col">
+                            <div class="timeline-tooltip mono">
+                                {{ bucket.label }}–{{ bucket.range_end }} UTC &middot; {{ bucket.success }} ok / {{ bucket.failed }} fail
+                            </div>
+                            <div class="timeline-stack">
+                                {% if bucket.total == 0 %}
+                                <div class="bar-empty"></div>
+                                {% else %}
+                                    {% if bucket.failed > 0 %}
+                                    <div class="bar-segment is-failed" style="height: {{ bucket.failed_pct }}%;"></div>
+                                    {% endif %}
+                                    {% if bucket.success > 0 %}
+                                    <div class="bar-segment is-success" style="height: {{ bucket.success_pct }}%;"></div>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="timeline-axis">
+                        {% for bucket in timeline_buckets %}
+                        <span class="axis-label">
+                            {% if loop.index0 % 2 == 0 or loop.last %}{{ bucket.label }}{% endif %}
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty-state">
+                        <h4>No timeline telemetry yet</h4>
+                        <p>Authenticate via the Login Portal to populate volume intervals.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h2 class="panel-title">Source &amp; Account Footprint</h2>
+                        <p class="panel-subtitle">Most active client IP addresses and usernames</p>
+                    </div>
+                </div>
+                <div class="source-body">
+                    {% if top_ips %}
+                        {% for item in top_ips %}
+                        <div class="source-item">
+                            <div class="source-row">
+                                <span class="source-ip">{{ item.ip }}</span>
+                                <span class="source-counts">
+                                    <span>{{ item.total }} {{ 'req' if item.total == 1 else 'reqs' }}</span>
+                                    {% if item.failed > 0 %}
+                                    <span class="source-fail-tag">&middot; {{ item.failed }} failed</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            <div class="source-track">
+                                <div class="source-fill {{ 'has-fails' if item.failed > 0 else '' }}" style="width: {{ item.bar_pct }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+
+                        {% if top_users %}
+                        <div class="sub-section-title">Targeted Accounts</div>
+                        <div class="user-chip-row">
+                            {% for user in top_users %}
+                            <span class="user-chip">
+                                <strong>{{ user.username }}</strong>
+                                <span class="mono">{{ user.count }}</span>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="empty-state">
+                            <h4>No origins recorded</h4>
+                            <p>Client IPs will appear here after the first login event.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Login Activity Log Table -->
+        <section class="panel" aria-label="Login activity log">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">Login Activity Log</h2>
+                    <p class="panel-subtitle">Click any row to inspect full event metadata, or click an IP to copy.</p>
+                </div>
+
+                <div class="table-toolbar">
+                    <div class="search-box">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input
+                            type="text"
+                            id="activitySearch"
+                            class="search-input"
+                            placeholder="Filter username or IP..."
+                            aria-label="Filter login attempts by username or IP"
+                        >
+                        <span class="search-kbd">/</span>
+                    </div>
+
+                    <div class="segmented" role="group" aria-label="Filter by outcome">
+                        <button type="button" class="seg-btn is-active" data-filter="all">All</button>
+                        <button type="button" class="seg-btn" data-filter="success">Authenticated</button>
+                        <button type="button" class="seg-btn" data-filter="failed">Failed</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="data-table" id="activityTable">
+                    <thead>
+                        <tr>
+                            <th>Event ID</th>
+                            <th>Account</th>
+                            <th>Source IP</th>
+                            <th>Timestamp (UTC)</th>
+                            <th>Outcome</th>
+                            <th>AI Assessment</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activityTableBody">
+                        {% for attempt in attempts %}
+                        <tr
+                            class="attempt-row"
+                            data-id="{{ attempt.id }}"
+                            data-username="{{ attempt.username }}"
+                            data-ip="{{ attempt.ip_address }}"
+                            data-timestamp="{{ attempt.timestamp.isoformat() if attempt.timestamp else '' }}"
+                            data-timestamp-display="{{ attempt.timestamp.strftime('%Y-%m-%d %H:%M:%S UTC') if attempt.timestamp else '—' }}"
+                            data-status="{{ 'success' if attempt.success else 'failed' }}"
+                            data-prediction="{{ attempt.prediction or '' }}"
+                            data-risk="{{ attempt.risk_score if attempt.risk_score is not none else '' }}"
+                        >
+                            <td>
+                                <span class="event-id">#{{ '%04d'|format(attempt.id) }}</span>
+                            </td>
+                            <td>
+                                <div class="account-cell">
+                                    <span class="avatar-badge">{{ (attempt.username or '?')[:2] }}</span>
+                                    <span class="account-name">{{ attempt.username }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <button
+                                    type="button"
+                                    class="ip-pill"
+                                    data-copy-ip="{{ attempt.ip_address }}"
+                                    title="Copy IP address"
+                                >
+                                    {{ attempt.ip_address }}
+                                </button>
+                            </td>
+                            <td>
+                                {% if attempt.timestamp %}
+                                <span class="ts-primary">{{ attempt.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                                <span class="ts-relative" data-relative-ts="{{ attempt.timestamp.isoformat() }}">UTC</span>
+                                {% else %}
+                                <span class="ts-primary">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if attempt.success %}
+                                <span class="badge badge-success">
+                                    <span class="badge-dot"></span>
+                                    Authenticated
+                                </span>
+                                {% else %}
+                                <span class="badge badge-danger">
+                                    <span class="badge-dot"></span>
+                                    Failed
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if attempt.prediction or attempt.risk_score is not none %}
+                                <div class="risk-meter">
+                                    <span class="badge {{ 'badge-danger' if (attempt.risk_score is not none and attempt.risk_score >= 0.70) else ('badge-warning' if (attempt.risk_score is not none and attempt.risk_score >= 0.35) else 'badge-success') }}">
+                                        {{ attempt.prediction or 'Scored' }}
+                                    </span>
+                                    {% if attempt.risk_score is not none %}
+                                    <span class="risk-track">
+                                        <span class="risk-fill {{ 'is-high' if attempt.risk_score >= 0.70 else ('is-medium' if attempt.risk_score >= 0.35 else '') }}" style="width: {{ [((attempt.risk_score * 100) if attempt.risk_score <= 1 else attempt.risk_score), 100]|min }}%;"></span>
+                                    </span>
+                                    <span>{{ '%.2f'|format(attempt.risk_score) }}</span>
+                                    {% endif %}
+                                </div>
+                                {% else %}
+                                <span class="badge badge-neutral">Pending model</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="empty-state" id="tableEmptyState" {% if attempts %}hidden{% endif %}>
+                    <h4>No matching login events</h4>
+                    <p id="emptyStateText">
+                        {% if attempts %}
+                        Adjust your search query or outcome filter to view recorded events.
+                        {% else %}
+                        No authentication attempts have been logged yet.
+                        {% endif %}
+                    </p>
+                    {% if attempts %}
+                    <button type="button" class="btn" id="resetFiltersBtn">Clear filters</button>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="table-footer">
+                <span id="visibleCountLabel">Showing {{ attempts|length }} of {{ attempts|length }} loaded events</span>
+                <span>Total stored in DB: <strong class="mono">{{ stats.total }}</strong></span>
+            </div>
+        </section>
+    </main>
+
+    <!-- Slide-over Event Inspector Drawer -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+    <aside class="drawer" id="eventDrawer" aria-hidden="true" aria-label="Event details">
+        <div class="drawer-header">
+            <div>
+                <div class="page-eyebrow" style="margin-bottom:2px;">Event Inspector</div>
+                <h3 class="panel-title mono" id="drawerTitle">Event #0000</h3>
+            </div>
+            <button type="button" class="btn btn-ghost" id="closeDrawerBtn" aria-label="Close inspector">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="drawer-body">
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <div class="detail-label">Account</div>
+                    <div class="detail-value" id="drawerUser">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Outcome</div>
+                    <div class="detail-value" id="drawerStatus">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Source IP</div>
+                    <div class="detail-value mono" id="drawerIp">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">AI Prediction</div>
+                    <div class="detail-value" id="drawerPrediction">—</div>
+                </div>
+            </div>
+
+            <div class="detail-item">
+                <div class="detail-label">Timestamp</div>
+                <div class="detail-value mono" id="drawerTimestamp">—</div>
+            </div>
+
+            <div>
+                <div class="detail-label" style="margin-bottom:8px;">Raw Telemetry Record</div>
+                <pre class="raw-payload" id="drawerJson">{}</pre>
+            </div>
+        </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
